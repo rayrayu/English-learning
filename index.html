@@ -1,0 +1,171 @@
+<!--
+AI Prompt (用於產生或改寫這個教材的 prompt):
+請幫我產生一個單一檔案的靜態網頁教材，主題：TOEIC 分數提升至 800 分。
+功能需求：
+- 聽力練習區塊包含四種互動型練習：圖片題、問答題（文字輸入）、對話聽力（短篇多選）和長篇聽力理解（段落播放與多題閱讀理解）。
+- 使用純 HTML/CSS/JavaScript（單檔案），不依賴外部伺服器或資源（可以用 Web Speech API 做語音播放或內嵌 SVG 當示意圖片）。
+- 每題提供即時回饋（正確/錯誤）與簡短解析（可自訂），以及下一題按鈕與分數計算。
+- 介面風格：現代、清爽、對學生友善，適合行動裝置與桌機。
+- 程式碼要有註解，並清楚標示哪裡可替換成真實音檔、題庫或圖片。
+請回傳完整的 HTML 檔案並說明如何替換題目與加入真實音檔。
+-->
+
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TOEIC 聽力練習：目標 800 分（範例靜態網頁教材）</title>
+  <style>
+    :root{--bg:#f6f8fb;--card:#fff;--accent:#0f6cff;--muted:#6b7280}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; margin:0; background:var(--bg); color:#111}
+    .container{max-width:980px;margin:28px auto;padding:20px}
+    header{display:flex;gap:12px;align-items:center}
+    h1{font-size:1.4rem;margin:0}
+    p.lead{margin:6px 0 18px;color:var(--muted)}
+
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:20px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(15,20,30,0.06)}
+    .section-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    button{background:var(--accent);color:white;border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(15,108,255,0.12)}
+    button.small{padding:6px 8px;font-size:0.9rem}
+
+    .question{margin:12px 0}
+    .images-row{display:flex;gap:8px;flex-wrap:wrap}
+    .img-choice{flex:1 1 calc(50% - 8px);min-width:120px;border-radius:8px;overflow:hidden;border:2px solid transparent;cursor:pointer;padding:6px;background:#fbfdff}
+    .img-choice.selected{border-color:var(--accent)}
+    .img-choice img{width:100%;height:140px;object-fit:cover;display:block}
+
+    .feedback{margin-top:10px;padding:10px;border-radius:8px}
+    .correct{background:#e6f6ef;color:#0b7a4a}
+    .wrong{background:#fcedee;color:#a73a3a}
+
+    .score{font-weight:600}
+    .sidebar .card{position:sticky;top:20px}
+
+    textarea,input[type="text"]{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9ef}
+    label{display:block;margin-bottom:6px;color:var(--muted);font-size:0.95rem}
+
+    .question-meta{font-size:0.9rem;color:var(--muted);margin-bottom:8px}
+
+    .transcript{white-space:pre-wrap;background:#f3f6fa;padding:10px;border-radius:8px;margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <svg width="42" height="42" viewBox="0 0 24 24" fill="none" aria-hidden>
+        <rect width="24" height="24" rx="6" fill="var(--accent)" />
+        <text x="50%" y="54%" text-anchor="middle" fill="white" font-size="12" font-family="sans-serif">TOEIC</text>
+      </svg>
+      <div>
+        <h1>TOEIC 聽力練習：目標 800 分（示範教材）</h1>
+        <p class="lead">四大互動練習：圖片題、回答問題、對話聽力與長篇聽力理解。使用瀏覽器語音播放模擬聽力，日後可替換成真實錄音檔。</p>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section>
+        <div class="card" id="practice-area">
+          <div class="section-title">
+            <strong>練習區</strong>
+            <div class="controls">
+              <div class="question-meta">分數：<span class="score" id="score">0</span> / <span id="total">0</span></div>
+              <button id="reset">重置</button>
+            </div>
+          </div>
+
+          <!-- 圖片題 -->
+          <div class="question" id="q-image">
+            <h3>1. 圖片題（選出與錄音相符的圖片）</h3>
+            <div class="question-meta">按下【播放】聆聽句子，然後選擇正確圖片。</div>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+              <button id="play-image-sentence">播放</button>
+              <button class="ghost" id="show-image-answer">顯示答案</button>
+            </div>
+
+            <div class="images-row" id="image-choices">
+              <!-- 使用內嵌 SVG 作為示意圖片，可替換成實際圖檔 -->
+              <div class="img-choice" data-choice="A" tabindex="0">
+                <svg width="100%" height="140" viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="200" height="140" fill="#ffeedd" />
+                  <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-size="18">A: A man with a suitcase</text>
+                </svg>
+                <div style="padding:8px">A: A man with a suitcase</div>
+              </div>
+
+              <div class="img-choice" data-choice="B" tabindex="0">
+                <svg width="100%" height="140" viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="200" height="140" fill="#e8f4ff" />
+                  <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-size="18">B: A woman checking her phone</text>
+                </svg>
+                <div style="padding:8px">B: A woman checking her phone</div>
+              </div>
+
+              <div class="img-choice" data-choice="C" tabindex="0">
+                <svg width="100%" height="140" viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="200" height="140" fill="#eefde6" />
+                  <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-size="18">C: People at a cafe</text>
+                </svg>
+                <div style="padding:8px">C: People at a cafe</div>
+              </div>
+
+              <div class="img-choice" data-choice="D" tabindex="0">
+                <svg width="100%" height="140" viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="200" height="140" fill="#fff0f3" />
+                  <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-size="18">D: A filing cabinet</text>
+                </svg>
+                <div style="padding:8px">D: A filing cabinet</div>
+              </div>
+            </div>
+
+            <div id="image-feedback" class="feedback" aria-live="polite" style="display:none"></div>
+          </div>
+
+          <!-- 回答問題（文字輸入） -->
+          <div class="question" id="q-text">
+            <h3>2. 回答問題（輸入答案）</h3>
+            <div class="question-meta">聽句子或短文，然後用英文簡短回答。</div>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+              <button id="play-text-sentence">播放</button>
+              <button class="ghost" id="show-text-answer">顯示參考答案</button>
+            </div>
+            <label for="text-answer">Your answer (英文)：</label>
+            <input type="text" id="text-answer" placeholder="Type your answer here..." />
+            <div style="margin-top:8px">
+              <button id="submit-text">提交答案</button>
+            </div>
+            <div id="text-feedback" class="feedback" style="display:none"></div>
+          </div>
+
+          <!-- 對話聽力 -->
+          <div class="question" id="q-dialog">
+            <h3>3. 對話聽力（短篇選擇）</h3>
+            <div class="question-meta">播放兩人的對話，選出最合適的問題或回應。</div>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+              <button id="play-dialog">播放對話</button>
+              <button class="ghost" id="show-dialog-answer">顯示答案</button>
+            </div>
+            <ol id="dialog-options">
+              <li><label><input type="radio" name="dialog" value="A"> A. They are meeting for coffee.</label></li>
+              <li><label><input type="radio" name="dialog" value="B"> B. They are discussing a project deadline.</label></li>
+              <li><label><input type="radio" name="dialog" value="C"> C. They are planning a vacation.</label></li>
+              <li><label><input type="radio" name="dialog" value="D"> D. They are talking about a movie.</label></li>
+            </ol>
+            <div style="margin-top:8px">
+              <button id="submit-dialog">提交答案</button>
+            </div>
+            <div id="dialog-feedback" class="feedback" style="display:none"></div>
+          </div>
+
+          <!-- 長篇聽力理解 -->
+          <div class="question" id="q-long">
+            <h3>4. 長篇聽力理解（段落播放 + 多題）</h3>
+            <div class="question-meta">播放一段較長的短文，然後回答多題理解題。可顯示逐段文字稿。</div>
+            <div sty
